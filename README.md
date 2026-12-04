@@ -1,0 +1,76 @@
+# Teton Valley, ID — Underwriting map & comp picker
+
+Static site (no build step for the page): the Flagstaff, AZ underwriting map and comp picker (`underwritten.html`), ported to Teton Valley on 2026-12-05 with Island Park's 2026-12-04 underwriting changes (comp details card kept inside the map; one **Copy to sheet** choice that sets the distance written into every copied comp note). `index.html` forwards to `underwritten.html`, keeping any `#p=` link. There are no UW sheets yet: **+ Add listing** puts a Zillow listing on the map to rank its comps, build a comp set and download a UW CSV.
+
+## What is new on this page
+
+- **Quick bar above the map:** Bedrooms (Studio, 1–5, 6+), Baths (1, 1.5 … 3.5, 4+) and Setting chips. Tap several to combine them; each chip shows how many comps it would give with the other filters. They are the same filters as the panel's Filters tab and go into the `#beds=…&ba=…` link.
+- **Map built for selecting comps:**
+  - *Click a dot to* **Select** (default) or **See details** (the full popup). Hovering a dot shows a summary card.
+  - **Box select** button, or **Shift + drag** anywhere: selects every comp shown inside the box. Grey (filtered-out) dots are never selected. **Box remove** (appears once something is selected), or **Alt / Option + drag**, unselects the picked comps inside a box.
+  - Selected comps get a blue ring; the **tray** at the bottom copies them for the UW sheet, opens the comp list, zooms to them or clears them. The selection is kept per tab (sessionStorage): a reload keeps it, a new visit starts empty. **Clear** (tray, list or panel) offers **Undo** in the message.
+  - Basemaps: **Terrain** (Esri Light Gray over Esri World Hillshade, the default), Topo, Satellite, Streets. Whole zoom steps only (fractional zoom drew tile seams in Chrome).
+- **Towns and mountains marked** (View box / Layers tab toggles): the Driggs, Victor and Tetonia city limits (US Census TIGER/Line) with the dashed 1.5 km edge-of-town line and the Driggs and Victor main-street pins; the Teton Range with the Grand Teton (USGS 13,775 ft) and 15 other named peaks with heights in feet (OpenStreetMap; minor ones, Mount Moran included, appear once zoomed in); the Grand Targhee ski-area outline; the Driggs airport, Huntsman Springs, Teton Springs and Teton Pass; and Tetonia, Felt and Alta, WY.
+- **Overview and property mode:** the page opens in **Overview** (nothing selected, the whole-valley view: a fixed zoom-11 view from Victor to Felt with Grand Targhee and the Grand Teton on a desktop-sized map). Clicking a target (Targets tab, or its buttons on the map) enters **property mode**: the map zooms to that one property and its matches, a gold outline and a "Viewing only …" box show it. The **Overview** button on the map (also ← Overview in the panel) or **Esc** leaves it: the whole map again, with the overview's filters and matching rules put back and your picked comps untouched. Esc goes one step at a time: finish a pin placement, cancel a box, close a popup, then leave the property; it does nothing while you type in a field. Adding a listing shows it on the map but does not enter property mode. The comp list's bar stays under the header while you scroll and has **↑ Back to map**.
+- **Zillow search strip** (top of the page, `uw-zillow.js`): pick *All of Teton Valley*, one of the five areas, or *This map view*, plus optional minimum beds and baths, then **Open on Zillow**. It opens zillow.com/teton-county-id/ with the frame already set (`mapBounds` in the `searchQueryState`), so the map never has to be drawn. Area frames are the 2nd–98th percentile box of each area's Airbnb comps (the full box for areas under 50 homes), padded about 1 km (`bbox` per area and `marketBbox` in `data/comps.json`); Zillow takes a rectangle, so an edge can include a little of the next area. The choices are remembered in this browser.
+- **My comps** (below the map, `uw-list.js`): tick comps (map click, box, or the tick boxes), optionally choose a **Mark** (Low / Mid / High), press **✓ Confirm to My comps** (map tray, or the list bar). They move into **My comps**, a table in the UW sheet's comp columns (Listing URL, Revenue Potential, Bedrooms, Sleeps, ADR, Occupancy, the 8 amenity flags, Notes):
+  - **Every cell is editable**; changed cells turn yellow, ↺ puts a row back to the workbook's values, × removes it. Tab moves between cells without the table redrawing. Edits never change the workbook's data or the Low / Mid / High revenue cases.
+  - **Low / Mid / High** are a colour mark only: light green, green, dark green rows (click a mark again to remove it). They are not written into the notes or the revenue cases, so they don't appear in the copied text (the CSV download has a Mark column).
+  - **Copy for UW sheet** pastes the rows with every edit, revenue high to low (optional header row); **Download CSV**; **Remove all** (with Undo).
+  - My comps is kept in this browser (localStorage) until you remove them; the ticks are per tab. Rows already in My comps show "✓ My comps" in the other lists and in the dot's hover card.
+  - Other tabs: *Ticked*, *All shown on the map*, *Matches for the selected target* (sortable, one tick box per row = the same selection). Copy formats for those:
+  - **UW sheet rows**: the sheet's 15 comp columns (URL, revenue, bedrooms, sleeps, ADR, occupancy %, 8 amenity 1/0 flags in the target sheet's own column order, notes), revenue high to low; the same text as every other copy on the page. Optional header row with the sheet's own column names.
+  - **Full details**: every table column plus the URL, the amenity 1/0 columns, mountain view and the note, in the table's order.
+  - **Download CSV** of the rows in view (UTF-8 with BOM, opens cleanly in Excel).
+
+## Data
+
+- Workbook `../Teton Valley - ID.xlsx` (snapshot 2026-12-03), sheet `Cleaned_Data`: 253 rows, **all 253 entire homes** used as comps (Driggs 151, Victor 77, Tetonia 23, Felt 2 by the workbook's City; 33 condos).
+- `../notebooks/market_common.py` (same API as the other ports) gives each home:
+  - its **area**: Ward clusters (k=5) of the coordinates: Victor 79, Driggs 110, North Driggs (the east bench toward Tetonia) 41, West side (west of the Teton River) 7, Tetonia & Felt 16. A new target takes the nearest listing's area (252 of 253 in a leave-one-out test);
+  - its **setting** (stored where the coastal pages keep "position on the water"): In town (inside the Driggs, Victor or Tetonia city limits) 119 / Edge of town (outside them but within 1.5 km) 48 / Countryside 86. A setting chosen on a target's card wins;
+  - km to town (the nearer of the Driggs and Victor main-street centres, OSM place nodes) and km to the Grand Targhee Resort outline; the Airbnb `SYSTEM_VIEW_MOUNTAIN` flag as the `mountain_view` amenity (97 homes);
+  - size bucket 1-2BR / 3BR / 4BR / 5BR+ and tiers, as the other markets.
+- Quick read (median revenue vs. the typical home of the same size): In town 0.92x, Edge of town 1.05x, Countryside 1.15x; North Driggs 1.21x is the strongest area. Distance to Grand Targhee shows no steady pattern. Shallow check only, not a location study.
+- No default revenue floor (`minRevDefault` null): market median about $56k (top 25% from $80k, top 10% from $111k).
+- `../notebooks/teton_city_tiger.json` (US Census TIGER/Line 2025 Idaho places: Driggs 1622690, Victor 1684250, Tetonia 1680470; downloaded 2026-12-05) and `../notebooks/teton_geo.json` (Overpass, 2026-12-05: peaks, Grand Targhee way 952802401, places, the Driggs airport, golf courses, Teton Pass; plus the drawn 1.5 km edge-of-town line) are the cached geography; the build copies them into `data/geo.json`. TIGERweb itself could not be reached from this machine, so the TIGER/Line shapefile was used (same boundaries).
+- Zillow frames: whole market and per area (2nd–98th percentile box of each area's comps; areas under 50 homes use the full box), opening `zillow.com/teton-county-id/`.
+
+## Sheet tab: the comp table works like Google Sheets
+
+In a target's Sheet tab, the comp table (Listing URL, Revenue Potential, Bedrooms, Sleeps, ADR, Occupancy, the eight amenity 1 / 0 cells, Notes; 15 rows) behaves like a spreadsheet grid (`uw-sheet.js`, `initGrid`):
+
+- **Paste a block** copied from Google Sheets or Excel into any cell: it fills right and down from that cell. A header row starting "Listing URL" is skipped. One value pasted onto a selected range fills the whole range. Cells that fall outside the 15 x 15 table are left out (a toast says how many).
+- **Select** by dragging, Shift+click, Shift+arrows, or clicking a row number (the whole comp row). Cmd/Ctrl+C copies the range as tab-separated rows (pastes straight into Sheets / Excel), Cmd/Ctrl+X cuts, Delete clears it. A second Cmd/Ctrl+A selects the whole table.
+- **Move** with the arrows (Left / Right once the caret is at the edge of the text), Enter / Shift+Enter down / up, Tab right. The first click selects a cell; typing replaces it; a double-click edits inside it; Esc puts the cell back.
+- **Values:** money and numbers as Sheets shows them ($61,000, 61000); occupancy as 41.5% or 41.5 (a percent) or 0.415 (a fraction); amenities 1 / 0 (also yes, x, true). A cell that isn't a number keeps its old value.
+- A row with a Listing URL is a comp; clearing the URL takes the comp out (Undo in the toast). The stored comps stay in revenue order and on-screen rows don't jump; they re-sort the next time the sheet is opened. Download UW CSV carries everything.
+
+## OPEX defaults by size (new listings)
+
+A new listing from the blank sheet gets these on top of the standard OPEX lines (`OPEX_BY_BEDROOMS`, `OPEX_BY_SQFT` in `js/underwritten/uw-rules.js`). They were supplied under the "Blue Ridge, GA" name, set for Flagstaff and kept here unchanged. Bedrooms use the projected count if given, else the listed one (studio = 1, 8+ = 7); sqft picks the smallest row that covers the home (1,800 sqft uses the 2,000 row; above 4,500 uses the 4,500 row). With no bedrooms or sqft entered, those lines stay at the generic defaults. Everything stays editable on the Sheet tab; editing a saved listing's bedrooms later does not re-price it.
+
+| Bedrooms | Cleaning | CapEx | Insurance | Supplies | Software | Turns |
+|---|---|---|---|---|---|---|
+| 1 | $125 | $300 | $200 | $125 | $0 | 8.5 |
+| 2 | $150 | $325 | $200 | $125 | $0 | 8 |
+| 3 | $175 | $350 | $250 | $175 | $0 | 7 |
+| 4 | $225 | $400 | $300 | $205 | $0 | 6.25 |
+| 5 | $275 | $500 | $350 | $250 | $0 | 5.5 |
+| 6 | $350 | $600 | $400 | $300 | $0 | 5 |
+| 7 | $400 | $700 | $450 | $330 | $0 | 5 |
+
+| Sqft | Internet | Pest control | Utilities |
+|---|---|---|---|
+| 1,000 | $100 | $60 | $325 |
+| 1,500 | $100 | $60 | $425 |
+| 2,000 | $100 | $60 | $525 |
+| 2,750 | $100 | $75 | $625 |
+| 3,500 | $125 | $75 | $700 |
+| 4,500 | $150 | $75 | $825 |
+
+## Pipeline
+
+1. `python scripts/build_underwritten.py` (the `str` venv; add `--offline` to skip geocoding) writes `data/*.json`, `tests/fixtures/place_check.json` and `reports/comp_audit.csv`, then runs `node tests/test_underwritten.mjs` (38 checks: browser vs Python location rules on 1,225 grid points and all 253 listings, copy rows, matching).
+2. Browser test: `NODE_PATH=<playwright-core node_modules> node tests/test_underwritten_browser.mjs` (116 checks: comp picker: chips, click and box select, tray and list copies, reload; then add a listing, match, copy, download, phone width).
+3. Drop "UW'ing - NN.csv" exports into `underwriting/source_csv/` and rebuild to add underwritten targets. New sheets start from `underwriting/template/UW'ing - template (from Island Park 112).csv`, whose comp columns are Hot tub, Firepit, Game room, Outdoor Dining, Pack and Play, Sauna, Playground, Waterfront.
